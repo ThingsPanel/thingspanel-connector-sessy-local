@@ -1,0 +1,5 @@
+{
+  "sessy_config": {"model":"smart-battery","base_url":"http://192.0.2.10","physical_id":"battery-001","battery_phase_voltage_unit":"mV","interval_seconds":15,"timeout_seconds":10},
+  "auth_username":"",
+  "auth_password":""
+}

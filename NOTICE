@@ -1,0 +1,17 @@
+ThingsPanel Sessy local connector (TP-819-v2 P044)
+Copyright 2026 ThingsPanel contributors.
+
+First-party P001 HTTP Poll lifecycle, SDK forms and reconciliation, MQTT
+workers and HTTP transport guard adapted from the Apache-2.0 source revision
+4029c8d (https://github.com/ThingsPanel/thingspanel-connector-http-poll).
+Original and adapted material retain Apache-2.0; see LICENSE and LICENSE_SCOPE.md.
+P044 adds fixed model paths, atomic paired battery read, P1 tariff math and
+state checks, and isolated fixture tests. No manufacturer code or evcc executable
+code copied; vendor field mapping facts compare against pinned evcc MIT templates.
+The MIT notice is preserved under licenses/evcc-MIT-LICENSE.
+
+SDK v1.1.0 exact commit fa39f24ea7bdcbe781029ec515713e7804250134 has retrospective
+affirmative scope in ThingsPanel/device-connector-sdk-go PR #1 head
+b9d144ebf337200717dd606f10512f69ebc5607b. Exact license/scope copies and
+other dependency/Go stdlib notices under licenses/. This repo does not
+relicense the SDK. Newly authored P044-specific license designation pending.

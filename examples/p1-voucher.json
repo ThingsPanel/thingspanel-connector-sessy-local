@@ -1,0 +1,3 @@
+{
+  "sessy_config": {"model":"p1","base_url":"http://192.0.2.11","physical_id":"p1-001","interval_seconds":15,"timeout_seconds":10}
+}

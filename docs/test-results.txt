@@ -1,0 +1,27 @@
+=== RUN   TestLocalMQTTBroker
+--- PASS: TestLocalMQTTBroker (0.07s)
+=== RUN   TestBothModelPollAndFailClosed
+--- PASS: TestBothModelPollAndFailClosed (0.00s)
+=== RUN   TestDataErrorsAndUnitModes
+=== RUN   TestDataErrorsAndUnitModes/soc-range
+=== RUN   TestDataErrorsAndUnitModes/missing-energy
+=== RUN   TestDataErrorsAndUnitModes/energy-null-status
+=== RUN   TestDataErrorsAndUnitModes/explicit-error
+=== RUN   TestDataErrorsAndUnitModes/bad-p1-state
+=== RUN   TestDataErrorsAndUnitModes/missing-p1
+=== RUN   TestDataErrorsAndUnitModes/v-scale
+--- PASS: TestDataErrorsAndUnitModes (0.01s)
+    --- PASS: TestDataErrorsAndUnitModes/soc-range (0.00s)
+    --- PASS: TestDataErrorsAndUnitModes/missing-energy (0.00s)
+    --- PASS: TestDataErrorsAndUnitModes/energy-null-status (0.00s)
+    --- PASS: TestDataErrorsAndUnitModes/explicit-error (0.00s)
+    --- PASS: TestDataErrorsAndUnitModes/bad-p1-state (0.00s)
+    --- PASS: TestDataErrorsAndUnitModes/missing-p1 (0.00s)
+    --- PASS: TestDataErrorsAndUnitModes/v-scale (0.00s)
+=== RUN   TestSDKDiscoveryReconcileLifecycle
+2026/12/28 03:26:26 WARN upstream poll or mapping unavailable
+--- PASS: TestSDKDiscoveryReconcileLifecycle (0.01s)
+=== RUN   TestNetworkAndCredentialsFailClosed
+--- PASS: TestNetworkAndCredentialsFailClosed (0.00s)
+PASS
+ok  	github.com/ThingsPanel/thingspanel-connector-sessy-local	(cached)
