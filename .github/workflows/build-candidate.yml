@@ -5,7 +5,7 @@ permissions:
   contents: read
   packages: write
 concurrency:
-  group: sessy-local-candidate-b7e68d6
+  group: sessy-local-candidate-a29dabd
   cancel-in-progress: false
 jobs:
   candidate:
@@ -14,9 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          # Exact source proven by P044 v1.4.10 CI 52160059782. Workflows only
-          # differ on the latest main; build the accepted source itself.
-          ref: b7e68d669cbf1fa8386cad48ba08d9532ab4887b
+          # License-ready source with unchanged functional code; previous functional source was proven by P044 v1.4.10 CI 52160059782. Workflows only
+          # differ on the latest main; build the exact first-party license-ready source itself; new exact-source CI runs independently.
+          ref: a29dabd4308817231d19d3222b3298f362ae14ea
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
@@ -36,7 +36,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/thingspanel/thingspanel-connector-sessy-local:candidate-b7e68d6
+          tags: ghcr.io/thingspanel/thingspanel-connector-sessy-local:candidate-a29dabd
           provenance: false
           sbom: false
       - name: Verify actual registry manifest and capture digest
