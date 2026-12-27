@@ -39,3 +39,6 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/sessy-local-arm64 .
 端口由 SDK `CONNECTOR_LISTEN_ADDR` 配置，托管身份通过 SDK FROMENV；实际目标运营方指定环境变量。未提交正式镜像。若仅在本机 mock mode，限制到环回。
 
 [查重与协议依据](docs/sources.md) · [验收记录](docs/acceptance.md) · [许可范围](LICENSE_SCOPE.md)。公开源码仅表示开发交付，不是平台或真机验收、生产授权、资源中心批准。
+
+### 许可证及验收记录
+第一方 Apache-2.0 授权见 [LICENSE_SCOPE.md](LICENSE_SCOPE.md)。此前官方 v1.4.10 Linux 合成设备平台验收：[52160059782](https://github.com/ThingsPanel/thingspanel-connector-sessy-local/actions/runs/52160059782)，源提交 `b7e68d669cbf1fa8386cad48ba08d9532ab4887b`；本次授权后镜像和平台需独立复核。物理设备和资源中心批准未完成。
