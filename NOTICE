@@ -15,3 +15,8 @@ affirmative scope in ThingsPanel/device-connector-sdk-go PR #1 head
 b9d144ebf337200717dd606f10512f69ebc5607b. Exact license/scope copies and
 other dependency/Go stdlib notices under licenses/. This repo does not
 relicense the SDK. Newly authored P044-specific license designation pending.
+
+Independent Linux CI setup and API helpers in ci/v1410 and .github/workflows are
+adapted from first-party P001/P014 test harnesses, P001 52aa135 and P014
+d73050752f4c011fc3ea853e8542fb5e048d4060. P044-specific changes use synthetic
+local HTTP, fresh fixture credentials and two model-specific platform gates.

@@ -4,3 +4,7 @@ coverage.out
 /http-poll
 /mock-service
 .env
+
+__pycache__/
+*.pyc
+/sessy-local
