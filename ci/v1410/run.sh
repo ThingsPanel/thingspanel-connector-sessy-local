@@ -132,16 +132,24 @@ python3 - "$BASE/private/fixture/state.json" <<'PYFIX'
 import json,secrets,sys,pathlib
 p=pathlib.Path(sys.argv[1]);p.write_text(json.dumps({'username':'fixture-'+secrets.token_hex(8),'password':secrets.token_hex(20),'phase':'baseline'}));p.chmod(0o444)
 PYFIX
-step build-local-image docker build --platform linux/amd64 -t "$TP819_PROJECT-p044:local" "$REPO"
+if [[ -n "${TP819_CANDIDATE_REF:-}" || -n "${TP819_CANDIDATE_CONFIG:-}" ]]; then
+  [[ "$TP819_CANDIDATE_REF" =~ ^ghcr\.io/thingspanel/thingspanel-connector-sessy-local@sha256:[0-9a-f]{64}$ && "$TP819_CANDIDATE_CONFIG" =~ ^sha256:[0-9a-f]{64}$ ]]
+  step pull-exact-stop-candidate docker pull --platform linux/amd64 "$TP819_CANDIDATE_REF"
+  IMAGE=$(docker image inspect "$TP819_CANDIDATE_REF" --format '{{.Id}}')
+  [[ "$IMAGE" == "$TP819_CANDIDATE_CONFIG" ]]
+  note "PASS immutable published stop candidate $TP819_CANDIDATE_REF exact config $IMAGE (test-only)"
+else
+  step build-local-image docker build --platform linux/amd64 -t "$TP819_PROJECT-p044:local" "$REPO"
+  IMAGE=$(docker image inspect "$TP819_PROJECT-p044:local" --format '{{.Id}}')
+fi
 STAGE=image-policy
-IMAGE=$(docker image inspect "$TP819_PROJECT-p044:local" --format '{{.Id}}')
 [[ "$IMAGE" =~ ^sha256:[0-9a-f]{64}$ ]]
 python3 - "$IMAGE" <<'PY' > "$BASE/private/image-policy.log" 2>&1
 import json,subprocess,sys
 x=json.loads(subprocess.check_output(['docker','image','inspect',sys.argv[1]]))[0]; assert x['Os']=='linux' and x['Architecture']=='amd64'
 c=x['Config']; assert not c.get('Labels') and not c.get('Volumes') and not c.get('OnBuild')
 PY
-note "PASS local image $IMAGE linux/amd64; no labels/volumes/onbuild"
+note "PASS actual candidate image $IMAGE linux/amd64; no labels/volumes/onbuild"
 # Signed operator catalog with a unique key for this disposable runner only.
 step lab-signing-key openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$BASE/private/trust/lab-only-key.pem"
 step lab-public-root openssl pkey -in "$BASE/private/trust/lab-only-key.pem" -pubout -out "$BASE/private/trust/lab-only-root.pem"
@@ -165,6 +173,7 @@ python3 "$CI/install.py" > "$BASE/private/install.log" 2>&1
 install_rc=$?
 set -e
 python3 "$CI/install_evidence.py" "$BASE/private/install.log" >> "$E"
+grep -E '^PASS (catalog exposes required CIDR operator field without default|missing CIDR stays pending_config without starting plugin|invalid CIDR and IPv4/IPv6 /0 rejected by platform form|explicit isolated fixture CIDR accepted via official config API)$' "$BASE/private/install.log" >> "$E" || true
 python3 "$CI/activation_evidence.py" >> "$E"
 if ((install_rc)); then exit "$install_rc"; fi
 note 'PASS official API install state enabled; not merely a health probe'

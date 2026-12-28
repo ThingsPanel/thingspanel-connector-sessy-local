@@ -2,11 +2,11 @@ apiVersion: device-connector/v1alpha1
 kind: DeviceConnectorManifest
 metadata:
   name: sessy-local
-  displayName: Sessy 电池与 P1 本地只读
+  displayName: Sessy 电池/P1 监测及 Open 模式停止功率
   connectorKey: sessy-local
-  version: "1.0.0"
+  version: "1.0.2"
 spec:
-  image: registry.example.com/thingspanel/sessy-local:1.0.0
+  image: registry.example.com/thingspanel/sessy-local:1.0.2
   httpPort: 9001
   healthCheckPath: /health
   mqttTopicPrefix: "plugin/sessy-local/"
@@ -16,8 +16,8 @@ spec:
     integration_kind: service_access
   envVars:
     LOG_LEVEL: info
-    SERVICE_SYNC_INTERVAL: "60s"
-    SESSY_ALLOWED_CIDRS: "192.0.2.10/32,192.0.2.11/32"
+    SERVICE_SYNC_INTERVAL: "10s"
+    SESSY_ALLOWED_CIDRS: "" # explicit operator CIDRs required; no default
   resources:
     cpuRequest: "100m"
     memoryRequest: "64Mi"

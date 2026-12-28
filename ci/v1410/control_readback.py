@@ -14,6 +14,7 @@ cid=ledger['instances']['sessy-local']['container_id'];assert re.fullmatch('[0-9
 x=json.loads(subprocess.check_output(['docker','inspect','--format','{{json .}}',cid],timeout=10))
 assert x['Image']==expected_image and x['State']['Running'] is True and x['Config']['User']=='65534:65534'
 assert x['HostConfig']['ReadonlyRootfs'] and 'ALL' in x['HostConfig']['CapDrop']
+assert [e for e in x['Config']['Env'] if e.startswith('SERVICE_SYNC_INTERVAL=')]==['SERVICE_SYNC_INTERVAL=10s']
 assert [e for e in x['Config']['Env'] if e.startswith('SESSY_ALLOWED_CIDRS=')]==['SESSY_ALLOWED_CIDRS=172.31.219.240/32,172.31.219.241/32']
 print('PASS exact candidate container policy and runtime image',flush=True)
 
@@ -99,7 +100,7 @@ print('PASS P1 opt-in forbidden',flush=True)
 enabled_wall=time.time();set_enabled(battery,True)
 # Actual stock Agent may disable logs. Do not use log milestones. Authenticated
 # tenant persistence, generated broker scope, continued real telemetry after
-# enable + bounded six reconciliation cycles precede the single deliberate write.
+# enable + bounded multiple reconciliation cycles precede the single deliberate write.
 time.sleep(35)
 scope()
 wait('monitor after opt-in',lambda:current(battery,'battery_power_w',390,enabled_wall))

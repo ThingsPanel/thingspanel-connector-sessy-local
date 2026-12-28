@@ -1,8 +1,8 @@
 {
   "id": "sessy-local",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "kind": "service",
-  "description": "P044 synthetic isolated Sessy battery and P1 test",
+  "description": "Sessy local battery monitoring and opt-in Open-mode zero-only stop; P1 monitoring",
   "image_id": "__IMAGE_ID__",
   "image_platform": "linux/amd64",
   "entrypoint": "/app",
@@ -12,8 +12,7 @@
     "CONNECTOR_INSTANCE_ID=sessy-local-test",
     "THINGSPANEL_BACKEND_URL=http://backend:9999",
     "TP_MQTT_BROKER=tcp://mosquitto:1883",
-    "SERVICE_SYNC_INTERVAL=5s",
-    "SESSY_ALLOWED_CIDRS=172.31.219.240/32,172.31.219.241/32"
+    "SERVICE_SYNC_INTERVAL=10s"
   ],
   "health": {
     "port": 9001,
@@ -24,9 +23,9 @@
     "service_identifier": "sessy-local",
     "http_port": 9001,
     "service_plugin": {
-      "name": "sessy-local",
+      "name": "Sessy 电池/P1 监测及 Open 模式停止功率 [sessy-local]",
       "service_type": 2,
-      "description": "Sessy isolated synthetic stop test",
+      "description": "Sessy local battery monitoring and opt-in Open-mode zero-only stop; P1 monitoring",
       "config": {
         "sub_topic_prefix": "plugin/sessy-local/",
         "http_address": "{alias}:{http_port}"
@@ -36,5 +35,13 @@
   },
   "identity": {
     "token_env": "TP_PLUGIN_RUNTIME_TOKEN"
+  },
+  "env_user": {
+    "SESSY_ALLOWED_CIDRS": {
+      "description": "Operator-approved exact device/API CIDRs, comma separated; /0 forbidden; no management/metadata networks. Explicit value required.",
+      "pattern": "[0-9A-Fa-f:.]+/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])(?: *, *[0-9A-Fa-f:.]+/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))*",
+      "required": true,
+      "secret": false
+    }
   }
 }

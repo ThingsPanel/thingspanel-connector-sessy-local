@@ -12,3 +12,7 @@ upstream
 *.test
 device-simulator
 coverage.out
+
+ci-private-evidence
+**/__pycache__
+*.pyc
