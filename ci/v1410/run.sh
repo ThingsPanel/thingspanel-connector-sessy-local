@@ -43,7 +43,7 @@ PYDIAG
   exit "$rc"
 }
 trap finish EXIT
-note "P044 real platform acceptance: Linux x86_64 GitHub-hosted Docker Engine, no registry/market publication, synthetic fixtures only"
+note "T151 exact P044 v1.0.1 e58b0f07a3604f8613b8ec65c097f8170bf45eab real platform acceptance: Linux x86_64 GitHub-hosted Docker Engine, no registry/market publication, synthetic fixtures only"
 note "source $(git rev-parse HEAD)"
 note "installer v1.4.10 commit a2c8b50b8caea78b704056494ee2a0445151c03b (frontend 1.4.10; backend/encore/broker 1.4.9)"
 # codeload gzip bytes can differ across regions; verify the actual immutable Git
@@ -126,6 +126,8 @@ note 'PASS official unmodified linux/amd64 Agent SHA256 baf9c6f92c012e97fe4797d0
 # Use exact public candidate already loaded from verified stock archive; no publishing here.
 [[ "$TP819_STOCK_CONFIG" =~ ^sha256:[0-9a-f]{64}$ ]]
 [[ "$TP819_STOCK_REF" =~ ^ghcr.io/thingspanel/thingspanel-connector-sessy-local@sha256:[0-9a-f]{64}$ ]]
+step pull-exact-approved-image docker pull --platform linux/amd64 "$TP819_STOCK_REF"
+[[ $(docker image inspect "$TP819_STOCK_REF" --format "{{.Id}}") == "$TP819_STOCK_CONFIG" ]]
 [[ $(docker image inspect "$TP819_STOCK_CONFIG" --format "{{.Id}}") == "$TP819_STOCK_CONFIG" ]]
 note "PASS public exact candidate reference $TP819_STOCK_REF config $TP819_STOCK_CONFIG"
 # This fixture reproduces the official local HTTP protocol on a private
@@ -190,8 +192,12 @@ python3 "$CI/readback.py" > "$BASE/private/readback.log" 2>&1
 readback_rc=$?
 set -e
 # Accept only the exact, fixed test-gate lines; no raw API payloads or tracebacks.
-grep -E '^(PASS|FAIL) (smart-battery|p1) (bound device discovery|baseline current values|recovery current values|history baseline and recovery|online state|unbound device discovery)$' "$BASE/private/readback.log" >> "$E" || true
+grep -E '^(PASS|FAIL) (smart-battery|p1) (bound device discovery|baseline current values|recovery current values|history baseline and recovery|invalid state rejects every new telemetry sample|online state|unbound device discovery)$' "$BASE/private/readback.log" >> "$E" || true
 if ((readback_rc)); then exit "$readback_rc"; fi
+STAGE=actual-invalid-fixture-poll
+docker logs "$TP819_PROJECT-simulator" 2>&1 | grep -Fx T151_INVALID_STATE_SERVED > "$BASE/private/invalid-fixture.log"
+[[ $(wc -l < "$BASE/private/invalid-fixture.log") -ge 1 ]]
+note 'PASS actual plugin received invalid P1 state during isolated polling'
 note 'PASS actual-readback-unbind'
-note 'PASS both fixture profiles: real tenant discovery and device binding, current & history data, online status, unbind verified'
-note 'PASS PLATFORM ACCEPTANCE (synthetic-device test); physical hardware and formal release NOT tested'
+note 'PASS T151 all 16 fields, six Boolean flags change, all history, invalid state rejected: real tenant discovery and device binding, current & history data, online status, unbind verified'
+note 'PASS PLATFORM ACCEPTANCE (synthetic-device test); native portable package import, physical hardware and formal release NOT tested'

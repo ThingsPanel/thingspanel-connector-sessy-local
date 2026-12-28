@@ -6,7 +6,7 @@ from pathlib import Path
 from datetime import datetime
 
 ROOT=Path(__file__).resolve().parents[2]
-KINDS=('smart-battery','p1')
+KINDS=('p1',)
 EXPECTED={
  'smart-battery':{
   'baseline':{'battery_power_w':-610,'soc_pct':42,'charged_energy_kwh':7.25,'discharged_energy_kwh':1.25,'voltage_l1_v':229,'voltage_l2_v':0,'voltage_l3_v':233.5},
@@ -16,13 +16,13 @@ EXPECTED={
   'baseline':{'grid_power_w':-350,'import_energy_kwh':4,'export_energy_kwh':5.5,'net_energy_kwh':-1.5,
               'voltage_l1_v':230,'voltage_l2_v':0,'voltage_l3_v':231,'current_l1_a':1.3,'current_l2_a':0,'current_l3_a':2.3},
   'recovery':{'grid_power_w':125,'import_energy_kwh':4.3,'export_energy_kwh':5.7,'net_energy_kwh':-1.4,
-              'voltage_l1_v':230.5,'voltage_l2_v':0,'voltage_l3_v':231.1,'current_l1_a':1.4,'current_l2_a':0,'current_l3_a':2.2}
+              'voltage_l1_v':0,'voltage_l2_v':230.5,'voltage_l3_v':0,'current_l1_a':0,'current_l2_a':1.4,'current_l3_a':0}
  }
 }
 for phase in ('baseline','recovery'):
  for i in range(1,4):
   for field in ('current','voltage'):
-   EXPECTED['p1'][phase][f'{field}_l{i}_zero_or_unavailable']=i==2
+   EXPECTED['p1'][phase][f'{field}_l{i}_zero_or_unavailable']=(i==2 if phase=='baseline' else i!=2)
 
 def private_state_path():
     return Path(os.environ['TP819_LAB_DIR']).parent/'private'/'fixture'/'state.json'
@@ -37,15 +37,22 @@ def voucher_for(kind):
 def number_for(kind):
     return 'sessy-'+hashlib.sha256((kind+'\0ci-'+kind).encode()).hexdigest()[:24]
 def phase_write(phase):
-    assert phase in ('baseline','recovery')
+    assert phase in ('baseline','invalid','recovery')
     p=private_state_path(); tmp=p.with_name('state.tmp')
     assert not tmp.exists() and p.is_file()
     data=json.loads(p.read_text());data['phase']=phase
     tmp.write_text(json.dumps(data));tmp.chmod(0o444);tmp.replace(p)
 def model_fields(kind):
-    for k,v in EXPECTED[kind]['baseline'].items():
-        unit='kWh' if k.endswith('_kwh') else 'W' if k.endswith('_w') else 'V' if k.endswith('_v') else '%' if k.endswith('_pct') else 'A' if k.endswith('_a') else ''
-        yield {'data_identifier':k,'data_name':k,'unit':unit,'data_type':'Boolean' if isinstance(v,bool) else 'Number','read_write_flag':'R','description':'Synthetic P044 fixture'}
+    doc=json.loads((Path(__file__).resolve().parent/'T151-sessy-p1.json').read_text())
+    assert doc['task_id']=='T151' and len(doc['profiles'])==1 and kind=='p1'
+    fields=doc['profiles'][0]['model_draft']['fields']
+    assert len(fields)==16 and {f['identifier'] for f in fields}==set(EXPECTED[kind]['baseline'])
+    assert sum(f['valueType']['kind']=='BOOL' for f in fields)==6
+    for f in fields:
+        k=f['identifier']; v=EXPECTED[kind]['baseline'][k]
+        assert f['kind']=='TELEMETRY' and f['access']=={'read':True,'write':False,'observe':True}
+        assert f['valueType']['kind']==('BOOL' if isinstance(v,bool) else 'NUMBER')
+        yield {'data_identifier':k,'data_name':k,'unit':f['unit'],'data_type':'Boolean' if isinstance(v,bool) else 'Number','read_write_flag':'R','description':'T151 exact draft field'}
 def parse_ts(x):
     if isinstance(x,bool):raise ValueError('invalid timestamp')
     if isinstance(x,(int,float)):return float(x)/1000 if abs(x)>1e11 else float(x)

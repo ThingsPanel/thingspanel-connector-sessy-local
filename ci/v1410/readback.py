@@ -47,7 +47,7 @@ def online(info):
 def history(kind,info):
     did=info['device_id']
     # Check a changing field from BOTH battery endpoints and P1 net energy/power.
-    keys=('battery_power_w','charged_energy_kwh') if kind=='smart-battery' else ('grid_power_w','net_energy_kwh')
+    keys=tuple(EXPECTED[kind]['baseline'])
     for k in keys:
         rows=api('GET','/api/v1/telemetry/datas/history',tenant,query={'device_id':did,'key':k,'start_time':anchor-120,'end_time':int(time.time())+1})
         if not isinstance(rows,list):return False
@@ -60,6 +60,20 @@ def history(kind,info):
 
 for kind in KINDS:wait(kind,'bound device discovery',lambda:discovered(profiles[kind],True))
 baseline={kind:wait(kind,'baseline current values',lambda:current(kind,profiles[kind],'baseline')) for kind in KINDS}
+phase_write('invalid')
+# Allow any in-flight baseline poll to finish; then prove all 16 baseline fields
+# remain unchanged and no timestamp advances during more than two 10s intervals.
+time.sleep(15)
+def invalid_snapshot(info):
+    rows=api('GET','/api/v1/telemetry/datas/current/'+info['device_id'],tenant)
+    expected=EXPECTED['p1']['baseline']
+    seen={r['key']:r for r in rows if r.get('device_id')==info['device_id'] and r.get('ts') is not None}
+    assert all(equal(seen[k]['value'],v) for k,v in expected.items())
+    return {k:parse_ts(seen[k]['ts']) for k in expected}
+old=invalid_snapshot(profiles['p1'])
+time.sleep(25)
+assert invalid_snapshot(profiles['p1'])==old
+print('PASS p1 invalid state rejects every new telemetry sample',flush=True)
 phase_write('recovery')
 for kind in KINDS:
     wait(kind,'recovery current values',lambda:current(kind,profiles[kind],'recovery',baseline[kind]))
