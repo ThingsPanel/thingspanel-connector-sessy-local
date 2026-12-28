@@ -20,3 +20,9 @@ Independent Linux CI setup and API helpers in ci/v1410 and .github/workflows are
 adapted from first-party P001/P014 test harnesses, P001 52aa135 and P014
 d73050752f4c011fc3ea853e8542fb5e048d4060. P044-specific changes use synthetic
 local HTTP, fresh fixture credentials and two model-specific platform gates.
+
+Candidate scoped MQTT command and authorization architecture adapted from
+first-party Apache-2.0 ThingsPanel P045 revision e432e3ca3fcc82547d938beb4a2f29407cd19074
+(https://github.com/ThingsPanel/thingspanel-connector-shelly-local). P044
+adds independently implemented OEM-documented zero-only stop logic and
+synthetic fixtures. No OEM code or API document redistribution.

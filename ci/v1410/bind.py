@@ -51,7 +51,7 @@ for i,kind in enumerate(KINDS):
         assert len(hits)==1
         d=hits[0]
     assert d.get('id') and d['device_number']!=expected and d['device_number'].startswith('svc-')
-    state['profiles'][kind]={'voucher':voucher,'device_number':expected,'device_id':d['id'],'access_id':access['id']}
+    state['profiles'][kind]={'voucher':voucher,'device_number':expected,'actual_device_number':d['device_number'],'device_id':d['id'],'access_id':access['id'],'template':template_id,'protocol':protocol}
     save_private('p044-bound.json',state)
     print('PASS',kind,'real discovery and bind API',flush=True)
 assert len({p['device_id'] for p in state['profiles'].values()})==len(KINDS)
