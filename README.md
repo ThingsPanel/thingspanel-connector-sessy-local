@@ -42,3 +42,6 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/sessy-local-arm64 .
 
 ### 许可证及验收记录
 第一方 Apache-2.0 授权见 [LICENSE_SCOPE.md](LICENSE_SCOPE.md)。此前官方 v1.4.10 Linux 合成设备平台验收：[52160059782](https://github.com/ThingsPanel/thingspanel-connector-sessy-local/actions/runs/52160059782)，源提交 `b7e68d669cbf1fa8386cad48ba08d9532ab4887b`；本次授权后镜像和平台需独立复核。物理设备和资源中心批准未完成。
+
+## 1.0.1 stock installer compatibility test-only candidate
+Exact licensed baseline a29dabd4308817231d19d3222b3298f362ae14ea; no production Go source changes. Required operator-approved SESSY_ALLOWED_CIDRS without defaults; /0 rejected; image UID:GID 65534:65534. Only unique test-only candidate tag. No approved main/tag, marketplace submission or production signing changed.

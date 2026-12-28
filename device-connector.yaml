@@ -4,9 +4,9 @@ metadata:
   name: sessy-local
   displayName: Sessy 电池与 P1 本地只读
   connectorKey: sessy-local
-  version: "1.0.0"
+  version: "1.0.1"
 spec:
-  image: registry.example.com/thingspanel/sessy-local:1.0.0
+  image: registry.example.com/thingspanel/sessy-local:1.0.1
   httpPort: 9001
   healthCheckPath: /health
   mqttTopicPrefix: "plugin/sessy-local/"
@@ -17,7 +17,7 @@ spec:
   envVars:
     LOG_LEVEL: info
     SERVICE_SYNC_INTERVAL: "60s"
-    SESSY_ALLOWED_CIDRS: "192.0.2.10/32,192.0.2.11/32"
+    SESSY_ALLOWED_CIDRS: ""
   resources:
     cpuRequest: "100m"
     memoryRequest: "64Mi"
