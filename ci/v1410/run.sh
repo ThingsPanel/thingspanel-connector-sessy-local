@@ -34,7 +34,7 @@ PYDIAG
     (cd "$TP819_LAB_DIR" && docker compose ps --format '{{.Service}} {{.State}} {{.Health}}') 2>/dev/null >> "$E"
   fi
   # Runner is ephemeral; stopping only this uniquely named disposable stack.
-  docker rm -f "$TP819_PROJECT-simulator" > /dev/null 2>&1 || true
+  docker rm -f "$TP819_PROJECT-simulator" "$TP819_PROJECT-simulator-p1" > /dev/null 2>&1 || true
   docker rm -f "tp-agent-$TP819_PROJECT" > /dev/null 2>&1 || true
   if [[ -f "$TP819_LAB_DIR/docker-compose.yml" && -f "$TP819_LAB_DIR/.env" ]]; then
     (cd "$TP819_LAB_DIR" && docker compose down --volumes --remove-orphans) > /dev/null 2>&1 || true
@@ -155,7 +155,8 @@ step lab-verify-catalog python3 tools/plugin_catalog.py verify --trust-root "$BA
 step build-simulator bash -c 'cd "$1" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$2" ./ci/v1410/simulator.go' -- "$REPO" "$BASE/private/simulator"
 # Container runs nonroot, so make only binary and synthetic fixture directory readable. Mount the binary itself, not private root.
 chmod 755 "$BASE/private/simulator"
-step start-simulator docker run -d --name "$TP819_PROJECT-simulator" --network "${TP819_PROJECT}_thingspanel_network" --ip 172.31.219.240 --user 65534:65534 --read-only --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,source=$BASE/private/simulator,target=/app,readonly" --mount "type=bind,source=$BASE/private/fixture,target=/fixture,readonly" --entrypoint /app alpine@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab
+step start-simulator docker run -d --name "$TP819_PROJECT-simulator" --network "${TP819_PROJECT}_thingspanel_network" --ip 172.31.219.240 --user 65534:65534 --read-only --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,source=$BASE/private/simulator,target=/app,readonly" --mount "type=bind,source=$BASE/private/fixture,target=/fixture,readonly" -e MOCK_SESSY_ROLE=smart-battery --entrypoint /app alpine@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab
+step start-simulator-p1 docker run -d --name "$TP819_PROJECT-simulator-p1" --network "${TP819_PROJECT}_thingspanel_network" --ip 172.31.219.241 --user 65534:65534 --read-only --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,source=$BASE/private/simulator,target=/app,readonly" --mount "type=bind,source=$BASE/private/fixture,target=/fixture,readonly" -e MOCK_SESSY_ROLE=p1 --entrypoint /app alpine@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab
 step start-official-agent python3 tools/agent_host.py up --stack-dir "$PWD" --agent-dir "$PWD/.tp-agent" --agent-bin "$BASE/private/tp-agent-linux-amd64" --catalog "$BASE/private/catalog/plugin-catalog.json" --trust-root "$BASE/private/trust/lab-only-root.pem" --agent-image 'registry.cn-hangzhou.aliyuncs.com/thingspanel/thingspanel-go@sha256:eb1409e8804845420f634a74c314ffc6debd580e52c19d4e6ce8cb8d8e7b0281' --network "${TP819_PROJECT}_thingspanel_network" --defer-scope-watcher
 STAGE=actual-install
 # Capture only fixed, non-secret install fields even on a failing activation.
@@ -177,14 +178,23 @@ grep -E '^PASS (smart-battery|p1) (access create|external identity discovery|nat
 if ((bind_rc)); then exit "$bind_rc"; fi
 note "PASS $STAGE"
 step refresh-broker-scope python3 tools/scope_sync.py once --stack-dir "$PWD"
-STAGE=actual-readback-unbind
+STAGE=actual-readback-monitor
 set +e
-python3 "$CI/readback.py" > "$BASE/private/readback.log" 2>&1
+python3 "$CI/readback.py" monitor > "$BASE/private/readback.log" 2>&1
 readback_rc=$?
 set -e
 # Accept only the exact, fixed test-gate lines; no raw API payloads or tracebacks.
 grep -E '^(PASS|FAIL) (smart-battery|p1) (bound device discovery|baseline current values|recovery current values|history baseline and recovery|online state|unbound device discovery)$' "$BASE/private/readback.log" >> "$E" || true
 if ((readback_rc)); then exit "$readback_rc"; fi
-note 'PASS actual-readback-unbind'
+note 'PASS actual-readback-monitor'
+STAGE=actual-native-stop
+set +e
+python3 "$CI/control_readback.py" "$IMAGE" > "$BASE/private/control.log" 2>&1
+control_rc=$?
+set -e
+grep -E '^PASS (exact candidate container policy and runtime image|separate fixture IPs and generated scope|baseline no writes|default disabled stop denial|P1 opt-in forbidden|explicit per-asset enabled and fresh monitor|one native stop receipt independent measured zero and fresh current/history|cross tenant denied|revoked binding denied)$' "$BASE/private/control.log" >> "$E" || true
+if ((control_rc)); then exit "$control_rc"; fi
+note 'PASS actual-native-stop'
+step actual-readback-unbind python3 "$CI/readback.py" unbind
 note 'PASS both fixture profiles: real tenant discovery and device binding, current & history data, online status, unbind verified'
 note 'PASS PLATFORM ACCEPTANCE (synthetic-device test); physical hardware and formal release NOT tested'

@@ -29,7 +29,7 @@ def private_state_path():
 def voucher_for(kind):
     example='battery' if kind=='smart-battery' else 'p1'
     obj=json.loads((ROOT/'examples'/(example+'-voucher.json')).read_text())
-    obj['sessy_config'].update(base_url='http://172.31.219.240:18081',physical_id='ci-'+kind,interval_seconds=10,timeout_seconds=5)
+    obj['sessy_config'].update(base_url='http://172.31.219.'+('240' if kind=='smart-battery' else '241')+':18081',physical_id='ci-'+kind,interval_seconds=10,timeout_seconds=5)
     if kind=='smart-battery':
         auth=json.loads(private_state_path().read_text())
         obj['auth_username']=auth['username']; obj['auth_password']=auth['password']

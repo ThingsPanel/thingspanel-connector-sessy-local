@@ -13,7 +13,7 @@
     "THINGSPANEL_BACKEND_URL=http://backend:9999",
     "TP_MQTT_BROKER=tcp://mosquitto:1883",
     "SERVICE_SYNC_INTERVAL=5s",
-    "SESSY_ALLOWED_CIDRS=172.31.219.240/32"
+    "SESSY_ALLOWED_CIDRS=172.31.219.240/32,172.31.219.241/32"
   ],
   "health": {
     "port": 9001,
@@ -26,7 +26,7 @@
     "service_plugin": {
       "name": "sessy-local",
       "service_type": 2,
-      "description": "Sessy local battery and P1 read-only",
+      "description": "Sessy isolated synthetic stop test",
       "config": {
         "sub_topic_prefix": "plugin/sessy-local/",
         "http_address": "{alias}:{http_port}"

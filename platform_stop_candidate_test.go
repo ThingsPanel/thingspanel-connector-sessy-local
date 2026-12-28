@@ -303,3 +303,46 @@ func TestControlSubscriptionGranted(t *testing.T) {
 		t.Fatal("exact QoS1 denied")
 	}
 }
+
+type syntheticMQTTMessage struct {
+	duplicate, retained bool
+	qos                 byte
+	payload             []byte
+}
+
+func (m syntheticMQTTMessage) Duplicate() bool   { return m.duplicate }
+func (m syntheticMQTTMessage) Qos() byte         { return m.qos }
+func (m syntheticMQTTMessage) Retained() bool    { return m.retained }
+func (m syntheticMQTTMessage) Topic() string     { return controlPrefix + "actual-a/first-unknown" }
+func (m syntheticMQTTMessage) MessageID() uint16 { return 1 }
+func (m syntheticMQTTMessage) Payload() []byte   { return m.payload }
+func (m syntheticMQTTMessage) Ack()              {}
+func TestUnknownFirstDuplicateAndIPKey(t *testing.T) {
+	fresh := syntheticMQTTMessage{qos: 1, payload: []byte(`{"method":"stop_power","params":{"confirm":true}}`)}
+	if !eligibleControlMessage(fresh) {
+		t.Fatal("fresh message denied")
+	}
+	// Unknown first ID with DUP set is rejected before dedup/dispatch, not accepted
+	// on premise that the current process has never observed it.
+	dup := fresh
+	dup.duplicate = true
+	if eligibleControlMessage(dup) {
+		t.Fatal("first unknown DUP accepted")
+	}
+	retained := fresh
+	retained.retained = true
+	if eligibleControlMessage(retained) {
+		t.Fatal("retained accepted")
+	}
+	qos0 := fresh
+	qos0.qos = 0
+	if eligibleControlMessage(qos0) {
+		t.Fatal("QoS0 accepted")
+	}
+	if !sameControlHost("http://127.0.0.1:80", "https://[::ffff:127.0.0.1]:443") {
+		t.Fatal("IP aliases not serialized")
+	}
+	if sameControlHost("http://127.0.0.1", "http://127.0.0.2") || controlHostKey("http://localhost") != "" {
+		t.Fatal("unexpected IP identity")
+	}
+}

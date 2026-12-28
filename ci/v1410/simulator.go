@@ -1,44 +1,103 @@
-// Isolated synthetic local Sessy REST fixture. No device controls or upstream requests.
+// Disposable synthetic Sessy REST fixture. No upstream/physical device requests.
 package main
 
 import (
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"os"
+	"sync/atomic"
 	"time"
 )
 
 type state struct{ Username, Password, Phase string }
 
-func main() {
+func fixtureHandler(role, statePath string) http.Handler {
+	if role != "smart-battery" && role != "p1" {
+		panic("invalid synthetic fixture role")
+	}
+	var attempts, writes atomic.Int64
+	var stopped atomic.Bool
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
+		if r.Method == "GET" && r.URL.Path == "/__lab/control-observation" {
+			host, _, err := net.SplitHostPort(r.RemoteAddr)
+			if err != nil || net.ParseIP(host) == nil || !net.ParseIP(host).IsLoopback() {
+				w.WriteHeader(403)
+				return
+			}
+			var s state
+			data, e := os.ReadFile(statePath)
+			if e != nil || json.Unmarshal(data, &s) != nil {
+				w.WriteHeader(503)
+				return
+			}
+			measured := -610
+			if s.Phase == "recovery" {
+				measured = 390
+			}
+			if role == "p1" {
+				measured = -350
+				if s.Phase == "recovery" {
+					measured = 125
+				}
+			}
+			if stopped.Load() {
+				measured = 0
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"attempts": attempts.Load(), "writes": writes.Load(), "stopped": stopped.Load(), "measured": measured})
+			return
+		}
+		if r.Method == "POST" {
+			attempts.Add(1)
+		}
+		if r.Method != "GET" && !(r.Method == "POST" && r.URL.Path == "/api/v1/power/setpoint") {
 			w.WriteHeader(405)
 			return
 		}
+		if (role == "smart-battery" && r.URL.Path == "/api/v2/p1/details") || (role == "p1" && r.URL.Path != "/api/v2/p1/details") {
+			w.WriteHeader(404)
+			return
+		}
 		var s state
-		data, e := os.ReadFile("/fixture/state.json")
+		data, e := os.ReadFile(statePath)
 		if e != nil || json.Unmarshal(data, &s) != nil || s.Username == "" || s.Password == "" || (s.Phase != "baseline" && s.Phase != "recovery") {
 			w.WriteHeader(503)
 			return
 		}
-		if r.URL.Path == "/api/v1/power/status" || r.URL.Path == "/api/v1/energy/status" {
+		if role == "smart-battery" {
 			u, p, ok := r.BasicAuth()
 			if !ok || subtle.ConstantTimeCompare([]byte(u), []byte(s.Username)) != 1 || subtle.ConstantTimeCompare([]byte(p), []byte(s.Password)) != 1 {
 				w.WriteHeader(401)
 				return
 			}
 		}
+		if r.Method == "POST" {
+			body, err := io.ReadAll(io.LimitReader(r.Body, 128))
+			if err != nil || string(body) != `{"setpoint":0}` || r.Header.Get("Content-Type") != "application/json" {
+				w.WriteHeader(400)
+				return
+			}
+			writes.Add(1)
+			stopped.Store(true)
+			fmt.Fprint(w, `{"status":"ok"}`)
+			return
+		}
 		var out string
 		switch r.URL.Path {
+		case "/api/v1/power/active_strategy":
+			out = `{"status":"ok","strategy":"POWER_STRATEGY_API"}`
 		case "/api/v1/power/status":
 			if s.Phase == "baseline" {
-				out = `{"status":"ok","sessy":{"power":-610,"state_of_charge":0.42},"renewable_energy_phase1":{"voltage_rms":229000},"renewable_energy_phase2":{"voltage_rms":0},"renewable_energy_phase3":{"voltage_rms":233500}}`
+				out = `{"status":"ok","sessy":{"power":-610,"power_setpoint":-610,"system_state":"SYSTEM_STATE_RUNNING_SAFE","strategy_overridden":false,"state_of_charge":0.42},"renewable_energy_phase1":{"voltage_rms":229000},"renewable_energy_phase2":{"voltage_rms":0},"renewable_energy_phase3":{"voltage_rms":233500}}`
 			} else {
-				out = `{"status":"ok","sessy":{"power":390,"state_of_charge":0.43},"renewable_energy_phase1":{"voltage_rms":229300},"renewable_energy_phase2":{"voltage_rms":0},"renewable_energy_phase3":{"voltage_rms":233000}}`
+				out = `{"status":"ok","sessy":{"power":390,"power_setpoint":390,"system_state":"SYSTEM_STATE_RUNNING_SAFE","strategy_overridden":false,"state_of_charge":0.43},"renewable_energy_phase1":{"voltage_rms":229300},"renewable_energy_phase2":{"voltage_rms":0},"renewable_energy_phase3":{"voltage_rms":233000}}`
+			}
+			if stopped.Load() {
+				out = `{"status":"ok","sessy":{"power":0,"power_setpoint":0,"system_state":"SYSTEM_STATE_STANDBY","strategy_overridden":false,"state_of_charge":0.43},"renewable_energy_phase1":{"voltage_rms":229300},"renewable_energy_phase2":{"voltage_rms":0},"renewable_energy_phase3":{"voltage_rms":233000}}`
 			}
 		case "/api/v1/energy/status":
 			if s.Phase == "baseline" {
@@ -63,6 +122,14 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, out)
 	})
+	return mux
+}
+func main() {
+	role := os.Getenv("MOCK_SESSY_ROLE")
+	if role != "smart-battery" && role != "p1" {
+		os.Exit(2)
+	}
+	mux := fixtureHandler(role, "/fixture/state.json")
 	srv := http.Server{Addr: ":18081", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	if e := srv.ListenAndServe(); e != nil {
 		os.Exit(1)

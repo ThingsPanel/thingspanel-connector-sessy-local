@@ -46,21 +46,32 @@ func (h *handler) disableControl() {
 		}
 	}
 }
-func sameControlHost(a, b string) bool {
-	ua, ea := url.Parse(a)
-	ub, eb := url.Parse(b)
-	if ea != nil || eb != nil {
-		return false
+func controlHostKey(origin string) string {
+	u, err := url.Parse(origin)
+	if err != nil {
+		return ""
 	}
-	ia, ib := net.ParseIP(ua.Hostname()), net.ParseIP(ub.Hostname())
-	return ia != nil && ib != nil && ia.Equal(ib)
+	ip := net.ParseIP(u.Hostname())
+	if ip == nil {
+		return ""
+	}
+	return ip.String()
+}
+func sameControlHost(a, b string) bool {
+	key := controlHostKey(a)
+	return key != "" && key == controlHostKey(b)
+}
+func eligibleControlMessage(m mqtt.Message) bool {
+	// MQTT's DUP flag declares retransmission even if this process has no
+	// corresponding ID in its bounded dedup store (e.g. after restart).
+	// Fail closed; a fresh operator command is required, never replay.
+	return m != nil && !m.Retained() && !m.Duplicate() && m.Qos() == 1 && len(m.Payload()) <= 4096
 }
 func validEntitlement(dev, cfg map[string]any, token string) (string, string, bool) {
 	n, tenant := value(dev, "device_number"), value(dev, "tenant_id")
 	c, err := parseConfig(cfg)
 	remote := value(cfg, "remote_id")
-	u, _ := url.Parse(c.BaseURL)
-	literalIP := u != nil && net.ParseIP(u.Hostname()) != nil
+	literalIP := controlHostKey(c.BaseURL) != ""
 	ok := err == nil && literalIP && c.Model == "smart-battery" && remote == c.StaticDeviceID &&
 		value(cfg, "device_number") == deviceNumber(c, remote) && cfg["control_enabled"] == true &&
 		cfg["control_api_version"] == "1.1.0"
@@ -107,7 +118,7 @@ func (h *handler) ensureControlSubscriptionLocked(id string, b *binding) error {
 	filter := controlPrefix + number + "/+"
 	t := b.client.Subscribe(filter, 1, func(c mqtt.Client, m mqtt.Message) {
 		// No arbitrary subscription, retained control, backlog queue, or real work in MQTT callback.
-		if c != client || m.Retained() || len(m.Payload()) > 4096 {
+		if c != client || !eligibleControlMessage(m) {
 			return
 		}
 		topic := m.Topic()
@@ -270,12 +281,13 @@ func (h *handler) handleMQTTControl(id string, gen uint64, client mqtt.Client, n
 			return
 		}
 	}
-	if h.controlBusy[b.config.BaseURL] {
+	keyIP := controlHostKey(b.config.BaseURL)
+	if keyIP == "" || h.controlBusy[keyIP] {
 		h.mu.Unlock()
 		return
 	}
-	h.controlBusy[b.config.BaseURL] = true
-	origin := b.config.BaseURL
+	h.controlBusy[keyIP] = true
+	origin := keyIP
 	defer func() { h.mu.Lock(); delete(h.controlBusy, origin); h.mu.Unlock() }()
 	parent := b.control.ctx
 	cfg := clone(b.raw)

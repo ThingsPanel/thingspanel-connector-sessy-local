@@ -2,7 +2,7 @@
 """Read isolated native tenant state; no database or direct telemetry injection."""
 from lab_api import *
 from fixture import KINDS, EXPECTED, parse_ts, phase_write
-import math
+import math,sys
 _,tenant=init()
 state=read_private('p044-bound.json')
 profiles=state['profiles']
@@ -58,13 +58,15 @@ def history(kind,info):
         if not old or not new or min(old)>=max(new):return False
     return True
 
-for kind in KINDS:wait(kind,'bound device discovery',lambda:discovered(profiles[kind],True))
-baseline={kind:wait(kind,'baseline current values',lambda:current(kind,profiles[kind],'baseline')) for kind in KINDS}
-phase_write('recovery')
-for kind in KINDS:
-    wait(kind,'recovery current values',lambda:current(kind,profiles[kind],'recovery',baseline[kind]))
-    wait(kind,'history baseline and recovery',lambda:history(kind,profiles[kind]))
-    wait(kind,'online state',lambda:online(profiles[kind]))
-for kind in KINDS:
-    api('DELETE','/api/v1/device/'+profiles[kind]['device_id'],tenant)
-    wait(kind,'unbound device discovery',lambda:discovered(profiles[kind],False),100)
+if len(sys.argv)==1 or sys.argv[1]=="monitor":
+    for kind in KINDS:wait(kind,'bound device discovery',lambda:discovered(profiles[kind],True))
+    baseline={kind:wait(kind,'baseline current values',lambda:current(kind,profiles[kind],'baseline')) for kind in KINDS}
+    phase_write('recovery')
+    for kind in KINDS:
+        wait(kind,'recovery current values',lambda:current(kind,profiles[kind],'recovery',baseline[kind]))
+        wait(kind,'history baseline and recovery',lambda:history(kind,profiles[kind]))
+        wait(kind,'online state',lambda:online(profiles[kind]))
+if len(sys.argv)==1 or sys.argv[1]=="unbind":
+    for kind in KINDS:
+        api('DELETE','/api/v1/device/'+profiles[kind]['device_id'],tenant)
+        wait(kind,'unbound device discovery',lambda:discovered(profiles[kind],False),100)
