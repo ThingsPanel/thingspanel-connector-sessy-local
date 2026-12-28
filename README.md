@@ -1,22 +1,24 @@
 # Sessy local connector · TP-819-v2 P044
 
-> v1.0.2 候选：[授权 Open 模式停止功率控制](docs/control-candidate.md)，仅请求零 setpoint，独立测量读回。v1.0.1 正式版本为监测。P1 仍只监测；不是全功能充放电控制。
+> v1.0.2：[授权 Open 模式停止功率控制](docs/control-candidate.md)，仅请求零 setpoint，独立测量读回。P1 仅计量监测；不是全功能充放电控制。
 
-免费基础功能，用 ThingsPanel Connector Kit service-go 与 SDK v1.1.0 接入 Sessy Smart Battery 和其 P1 电表。基础监测及单资产授权的 Open 模式停止功率候选。无自动控制、非零功率设定、模式/策略修改或 P1 写入。
+免费基础功能，用 ThingsPanel Connector Kit service-go 与 SDK v1.1.0 接入 Sessy Smart Battery 和其 P1 电表。基础监测及单资产授权的 Open 模式停止功率。无自动控制、非零功率设定、模式/策略修改或 P1 写入。
 
-### 为什么不能直接复用 P001
+### 数据采集方式
 
-Smart Battery 的即时 SOC、功率、各相电压来自一个 GET；累计充/放电量来自另一个 GET。单端点的 P001 会产生两个逻辑设备，不能保证同一轮读回、原子失败和单一发现身份。P044 复用固定型号的配对读取与单资产受限停止功率能力，复用 P001 生命周期、HTTP 安全传输和 MQTT 机制，不重做通用 HTTP 映射器。T151（Sessy P1）用同一服务插件的 p1 型号；有双向累计电量减法及设备状态门槛，不另开插件仓。两种型号不要混用地址和凭据。
+Smart Battery 的即时 SOC、功率、各相电压来自一个 GET；累计充/放电量来自另一个 GET。配对读取为同一逻辑设备提供一致的身份与采样组，任何一组数据不完整时拒绝上报。Sessy P1 使用同一插件的 p1 型号。两种型号不要混用地址和凭据。
 
 ## 配置和安装
 
-候选安装清单 `device-connector.yaml`、`plugin-catalog-entry.example.json` 尚无正式镜像；必须在独立验证平台上以运营方批准的镜像 ID、架构和签名安装。管理运行身份、每设备 MQTT token 与厂商本地 HTTP 凭据分开，禁止复制进仓库/模板。以实际设备授权、专用隔离网络为前提；`SESSY_ALLOWED_CIDRS` 配置运营方允许的精确目标 CIDR（如设备 /32）；无托管 allowlist 拒绝启动。不得向租户开放可到达后台/管理服务的通用网络；SSID、用户密码均不得写入设备配置 JSON、URL 或日志。
+正式签名目录按需安装；运营方须明确填写 `SESSY_ALLOWED_CIDRS`，仅允许获授权的设备/API 目标 CIDR，无默认值，禁止 IPv4/IPv6 `/0`、管理及云元数据网段。正式镜像以非 root（UID:GID 65534:65534）运行，绑定状态每 10 秒同步，与设备采集周期独立。
+
+`device-connector.yaml`、`plugin-catalog-entry.example.json` 是配置示例；正式安装使用运营方批准的签名目录与对应架构。管理运行身份、每设备 MQTT token 与厂商本地 HTTP 凭据分开，禁止复制进仓库/模板。以实际设备授权、专用隔离网络为前提；`SESSY_ALLOWED_CIDRS` 配置运营方允许的精确目标 CIDR（如设备 /32）；无托管 allowlist 拒绝启动。不得向租户开放可到达后台/管理服务的通用网络；SSID、用户密码均不得写入设备配置 JSON、URL 或日志。
 
 1. 运营方确认目标 LAN 地址、具体型号，生成正式授权运行清单，服务标识 `sessy-local`、健康 `/health`、回调端口 9001。
-2. 租户选择服务接入，把 [battery config](examples/battery-voucher.json) 或 [P1 config](examples/p1-voucher.json) 的 `sessy_config` JSON 填入表单，替换保留文档地址和物理资产 ID。电池必须单独填厂商本地 Basic 用户名/密码；P1 公开本地接口默认无认证，兼容授权 Basic（无真机确认）。仅隔离 LAN 的明文 HTTP，若目标支持 https 则用证书校验。
+2. 租户选择服务接入，把 [battery config](examples/battery-voucher.json) 或 [P1 config](examples/p1-voucher.json) 的 `sessy_config` JSON 填入表单，替换保留文档地址和物理资产 ID。电池必须单独填厂商本地 Basic 用户名/密码；P1 公开本地接口默认无认证，兼容获授权的 Basic 配置，按实际固件核对。仅隔离 LAN 的明文 HTTP，若目标支持 https 则用证书校验。
 3. 物理 ID 由运营方指定稳定资产号/序列号，区分不同设备，避免误合并。不进行网络扫描、云发现、自动控制。配置保留物理 ID，外部发现号由型号和 ID 稳定计算，不随地址/密码轮换改变。发现结果 `protocol_config` 仅有 remote_id、device_number，后者精确等于发现号；v1.4.10 平台命名空间后的 svc-* 不覆盖它。
 4. 电池请先在当地授权设备验证相电压单位：固定 evcc v1 资料使用 mV，厂商 OpenAPI 例子用 V、未明示一致的单位。必须显式选择 battery_phase_voltage_unit=mV 或 V；禁止猜倍率，映射异常相电压 >500 V 拒绝。P1 官方资料明确毫伏/毫安，不受此选项影响。
-5. 默认仅监测，绑定设备后核实现值、历史、在线状态。电池停功率需物主另行确认设备 API 1.1.0、具体身份和已选定 Open 模式，明确启用单资产授权；使用 stop_power 方法并填写 confirm=true。按[控制条件与安全边界](docs/control-candidate.md)操作，实机未验收前不部署控制。P1 不提供控制。
+5. 默认仅监测，绑定设备后核实现值、历史、在线状态。电池停功率需物主另行确认设备 API 1.1.0、具体身份和已选定 Open 模式，明确启用单资产授权；使用 stop_power 方法并填写 confirm=true。按[控制条件与安全边界](docs/control-candidate.md)操作，先在获授权的实际设备上核实 API 版本、运行策略、负载安全及独立反馈，确认符合条件后再启用控制。P1 不提供控制。
 
 ## 帧和字段
 
@@ -38,9 +40,9 @@ go vet ./...
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /tmp/sessy-local-amd64 .
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/sessy-local-arm64 .
 ```
-端口由 SDK `CONNECTOR_LISTEN_ADDR` 配置，托管身份通过 SDK FROMENV；实际目标运营方指定环境变量。v1.0.2 候选尚未正式发布。若仅在本机 mock mode，限制到环回。
+端口由 SDK `CONNECTOR_LISTEN_ADDR` 配置，托管身份通过 SDK FROMENV；实际目标运营方指定环境变量。正式安装使用签名目录。若仅在本机 mock mode，限制到环回。
 
-[查重与协议依据](docs/sources.md) · [验收记录](docs/acceptance.md) · [许可范围](LICENSE_SCOPE.md)。公开源码仅表示开发交付，不是平台或真机验收、生产授权、资源中心批准。
+[查重与协议依据](docs/sources.md) · [验收记录](docs/acceptance.md) · [许可范围](LICENSE_SCOPE.md)。
 
-### 许可证及验收记录
-第一方 Apache-2.0 授权见 [LICENSE_SCOPE.md](LICENSE_SCOPE.md)。此前官方 v1.4.10 Linux 合成设备平台验收：[52160059782](https://github.com/ThingsPanel/thingspanel-connector-sessy-local/actions/runs/52160059782)，源提交 `b7e68d669cbf1fa8386cad48ba08d9532ab4887b`；本次授权后镜像和平台需独立复核。物理设备和资源中心批准未完成。
+### 许可证及技术参考
+第一方 Apache-2.0 授权见 [LICENSE_SCOPE.md](LICENSE_SCOPE.md)。实际设备兼容性需按现场核对；完整技术记录见 [验收记录](docs/acceptance.md)。
