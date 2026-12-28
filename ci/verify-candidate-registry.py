@@ -35,7 +35,7 @@ for arch in ('amd64','arm64'):
     observed=json.loads(subprocess.check_output(['docker','image','inspect',child_ref]))[0]
     c=observed['Config']
     assert observed['Id']==config and observed['Os']=='linux' and observed['Architecture']==arch
-    assert c['User']=='10001' and c['Entrypoint']==['/app'] and not c.get('Labels') and not c.get('Volumes') and not c.get('OnBuild')
+    assert c['User']=='65534:65534' and c['Entrypoint']==['/app'] and not c.get('Labels') and not c.get('Volumes') and not c.get('OnBuild')
     cid=subprocess.check_output(['docker','create','--platform','linux/'+arch,child_ref],text=True).strip()
     assert re.fullmatch(r'[0-9a-f]{64}',cid)
     h={}
