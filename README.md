@@ -1,4 +1,6 @@
-# Sessy local read-only connector · TP-819-v2 P044
+# Sessy local connector · TP-819-v2 P044
+
+> 未发版的候选增量：[授权 Open 模式停止功率控制](docs/control-candidate.md)，仅请求零 setpoint，独立测量读回。下述原有 1.0.1 监测版说明保留用于版本区分；P1 仍监测，不是全功能充放电控制。
 
 免费基础功能，用 ThingsPanel Connector Kit service-go 与 SDK v1.1.0 接入 Sessy Smart Battery 和其 P1 电表。**不控制电池，不修改充放电策略，不写设备。** 本插件不存在生产控制 API 路由/请求实现。
 

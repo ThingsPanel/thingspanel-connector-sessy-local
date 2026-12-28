@@ -26,6 +26,7 @@ func startReconciliation(ctx context.Context, platform *sdk.PlatformClient, h *h
 	defer ticker.Stop()
 	for {
 		if err := reconcileOnce(ctx, platform, h); err != nil {
+			h.disableControl()
 			if sdk.IsAuthFailure(err) {
 				slog.Error("reconciliation stopped: managed runtime identity rejected")
 				h.clearBindings()
@@ -68,6 +69,8 @@ func reconcileOnce(ctx context.Context, platform *sdk.PlatformClient, h *handler
 				continue
 			}
 			cfg := clone(voucher)
+			delete(cfg, "control_enabled")
+			delete(cfg, "control_api_version")
 			protocol := parseMap(dev["protocol_config"])
 			// Device protocol JSON supplies identity only; credentials and HTTP URL remain in tenant voucher.
 			cfg["remote_id"] = protocol["remote_id"]
@@ -76,6 +79,10 @@ func reconcileOnce(ctx context.Context, platform *sdk.PlatformClient, h *handler
 			delete(cfg, "device_number")
 			if n := value(protocol, "device_number"); n != "" {
 				cfg["device_number"] = n
+			}
+			if protocol["control_enabled"] == true {
+				cfg["control_enabled"] = true
+				cfg["control_api_version"] = protocol["control_api_version"]
 			}
 			deviceVoucher := parseMap(dev["voucher"])
 			token, _ := deviceVoucher["username"].(string)
@@ -90,6 +97,7 @@ func reconcileOnce(ctx context.Context, platform *sdk.PlatformClient, h *handler
 				slog.Warn("could not apply binding")
 				continue
 			}
+			h.applyControlEntitlement(id, dev, cfg, token)
 			seen[id] = true
 		}
 	}
